@@ -1,0 +1,671 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Darty Pro - Tournament Edition</title>
+    <link rel="manifest" href="manifest.json">
+    <style>
+        :root { 
+            --primary: #27ae60; 
+            --dark: #2c3e50; 
+            --bg: #f4f7f6; 
+            --gray: #bdc3c7; 
+            --accent: #2980b9; 
+            --danger: #e74c3c;
+            /* Dynamiczna baza skalowania: na telefonach mniejsza, na tabletach rośnie */
+            --scale-factor: clamp(1rem, 2vw, 2.5rem);
+        }
+
+        * { 
+            user-select: none; 
+            -webkit-user-select: none; 
+            box-sizing: border-box; 
+            -webkit-tap-highlight-color: transparent; 
+        }
+
+        html { font-size: var(--scale-factor); } /* Klucz do skalowania całej aplikacji */
+
+        body { 
+            font-family: 'Segoe UI', sans-serif; 
+            text-align: center; 
+            margin: 0; 
+            background-color: var(--bg); 
+            touch-action: pan-y; 
+            overflow-x: hidden; 
+            padding-bottom: 5rem; 
+        }
+        
+        /* Kontenery używają teraz 'rem' zamiast 'px', co pozwala im rosnąć wraz z font-size */
+        #setup, .overlay-screen { 
+            max-width: 35rem; /* Elastyczna szerokość maksymalna */
+            width: 95%;
+            margin: 1rem auto; 
+            background: white; 
+            padding: 1.5rem; 
+            border-radius: 1.25rem; 
+            box-shadow: 0 0.3rem 1rem rgba(0,0,0,0.1);
+        }
+
+        .overlay-screen { 
+            position: fixed; 
+            top: 0; 
+            left: 50%; 
+            transform: translateX(-50%); 
+            height: 90vh; 
+            z-index: 5000; 
+            display: none; 
+            overflow-y: auto; 
+            margin-top: 5vh; 
+            border: 1px solid #ddd; 
+        }
+        
+        .menu-btns { display: flex; gap: 0.6rem; margin-bottom: 1rem; }
+        .btn-menu { flex: 1; padding: 0.8rem; border: px solid black; border-radius: 0.6rem; color: white; font-weight: bold; cursor: pointer; font-size: 0.8rem; }
+
+        .record-item { background: #f9f9f9; border: 3px solid #ddd; padding: 0.8rem; margin-bottom: 0.5rem; border-radius: 0.6rem; text-align: left; cursor: pointer; font-size: 0.9rem;}
+        .record-details { background: #eee; padding: 0.6rem; border-radius: 0.5rem; margin-top: 0.3rem; font-size: 0.8rem; line-height: 1.4; }
+        
+        .stats-table { width: 100%; border-collapse: collapse; margin-top: 0.6rem; font-size: 0.9rem; }
+        .stats-table th, .stats-table td { padding: 0.6rem; border-bottom: 1px solid #ddd; text-align: left; }
+
+        .scoreboard { display: flex; overflow-x: auto; padding: 1rem 0; gap: 0.8rem; scroll-behavior: smooth; }
+        .player { min-width: 8rem; padding: 0.8rem; background: white; border-radius: 1rem; border: 0.2rem solid transparent; flex: 0 0 auto; box-shadow: 0 0.2rem 0.3rem rgba(0,0,0,0.05); transition: 0.3s; }
+        .player.current { border-color: var(--primary); transform: scale(1.05); }
+        .player.finished { opacity: 0.5; background: #dcdde1; }
+        .player-score { font-size: 2rem; font-weight: 900; color: var(--dark); }
+        .legs-count { font-size: 0.8rem; color: #e67e22; font-weight: bold; }
+
+        .spacer { min-width: calc(50vw - 4.5rem); flex: 0 0 auto; }
+        .turn-info { background: var(--dark); color: white; padding: 1rem; font-size: 1rem; }
+        
+        /* Przyciski darta skalują się płynnie */
+        .buttons { 
+            display: grid; 
+            grid-template-columns: repeat(7, 1fr); 
+            aspect-ratio: 1 / 0.6;
+            gap: 0.4rem; 
+            max-width: 40rem; 
+            margin: 0.6rem auto; 
+            padding: 0 0.6rem; 
+        }
+        .btn-dart { padding: 1rem 0; border: 3px solid black; border-radius: 0.5rem; background: white; font-weight: bold; cursor: pointer; font-size: 1.1rem; }
+        .btn-spec { background: #16a085; color: white; border: 3px solid black;}
+        .btn-bull { background: #27ae60; color: white; grid-column: span 2;}
+        .btn-zero { background: #95a5a6; color: white; grid-column: span 2;}
+        
+        .checkout-hint { color: #2ecc71; font-weight: bold; font-size: 1rem; min-height: 3rem; margin-top: 0.3rem; display: flex; flex-direction: column; justify-content: center; }
+        .hint-alt { color: #f1c40f; font-size: 0.75rem; font-weight: normal; }
+
+        #nextTurnPanel {
+            position: fixed; bottom: 0; left: 0; width: 100%; height: 6rem;
+            background: white; border-top: 2px solid #ddd; display: none; 
+            justify-content: center; align-items: center; z-index: 4000;
+        }
+        .big-next-btn {
+            width: 90%; height: 4rem; background: var(--gray); color: white; border: 3px solid black;
+            font-size: 1.5rem; font-weight: bold; border-radius: 1rem;
+        }
+        .big-next-btn.ready { background: var(--primary); pointer-events: auto; }
+
+        #floatingMultipliers { 
+            position: fixed; display: none; gap: 0.8rem; z-index: 2000; 
+            padding: 0.8rem; background: white; border-radius: 3rem; border: 2px solid var(--dark);
+            width: 14rem; justify-content: center;
+        }
+        .mult-pop { width: 3.5rem; height: 3.5rem; border-radius: 50%; border: none; color: white; font-weight: bold; font-size: 1.2rem; }
+        
+        .btn-ctrl { padding: 1rem; border-radius: 0.6rem; border: 3px solid black; color: white; font-weight: bold; flex: 1; font-size: 1rem; }
+        .row { display: flex; gap: 0.6rem; width: 95%; max-width: 30rem; margin: 0.5rem auto; }
+        select, input { width: 90%; padding: 0.6rem; margin: 0.3rem 0; border: 1px solid #ddd; border-radius: 0.5rem; font-size: 1rem; }
+
+        #customConfirm {
+            display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(0,0,0,0.7); z-index: 9999; justify-content: center; align-items: center;
+        }
+        
+        .confirm-box {
+            background: white; padding: 25px; border-radius: 20px; width: 85%; max-width: 320px;
+            text-align: center; box-shadow: 0 10px 25px rgba(0,0,0,0.2); animation: popIn 0.2s ease-out;
+        }
+        @keyframes popIn { from {transform: scale(0.8); opacity: 0;} to {transform: scale(1); opacity: 1;} }
+        .confirm-msg { font-size: 1.1rem; margin-bottom: 20px; font-weight: bold; color: var(--dark); line-height: 1.4; }
+        .confirm-btns { display: flex; gap: 10px; }
+        .btn-yes { background: var(--primary); color: white; flex: 1; padding: 12px; border: 3px solid black; border-radius: 10px; font-weight: bold; cursor: pointer; }
+        .btn-no { background: var(--gray); color: white; flex: 1; padding: 12px; border: 3px solid black; border-radius: 10px; font-weight: bold; cursor: pointer; }
+
+        .player-input-row { display: flex; align-items: center; gap: 0.3rem; width: 95%; margin: 0.3rem auto; }
+        .btn-select-player { background: var(--accent); color: white; border: none; border-radius: 0.5rem; height: 2.5rem; width: 3rem; font-size: 1.1rem; }
+        
+        .fav-manager { margin-top: 1rem; padding: 0.6rem; border-top: 1px dashed var(--gray); }
+        .fav-list { display: flex; flex-wrap: wrap; gap: 0.3rem; justify-content: center; margin-top: 0.6rem; }
+        .fav-tag { background: #eee; padding: 0.3rem 0.6rem; border-radius: 1rem; font-size: 0.8rem; }
+
+        .dropdown-content { position: absolute; background: white; width: 80%; max-width: 20rem; border-radius: 1rem; max-height: 50vh; overflow-y: auto; padding: 0.6rem; box-shadow: 0 0.6rem 1.5rem rgba(0,0,0,0.3); }
+        .dropdown-item { padding: 0.8rem; border-bottom: 1px solid #eee; font-size: 1rem; }
+
+        /* Poprawka dla bardzo szerokich ekranów - centrowanie przycisków */
+        #game {
+            max-width: 60rem;
+            margin: 0 auto;
+        }
+    </style>
+</head>
+<body>
+
+<div id="setup">
+    <h2>🎯 PsCraft Dart</h2>
+    <div class="menu-btns">
+        <button class="btn-menu" style="background:var(--accent)" onclick="showHistory()">📜 HISTORIA</button>
+        <button class="btn-menu" style="background:#8e44ad" onclick="showStats()">📊 STATYSTYKI</button>
+    </div>
+    <select id="gameType"><option value="301">301</option><option value="501" selected>501</option><option value="701">701</option><option value="901">901</option></select>
+    <select id="numPlayers" onchange="initPlayerInputs()">
+        <option value="1">1 Gracz</option><option value="2" selected>2 Graczy</option>
+        <option value="3">3 Graczy</option><option value="4">4 Graczy</option>
+        <option value="5">5 Graczy</option><option value="6">6 Graczy</option>
+    </select>
+    <div style="font-size:0.9rem; margin:10px 0;">
+        Turniej: <input type="checkbox" id="tourMode" style="width:20px" onchange="$('legInput').style.display = this.checked ? 'block' : 'none'">
+        <span id="legInput" style="display:none;"> do <input type="number" id="legsToWin" value="3" style="width:50px"> legów</span>
+    </div>
+    <div style="font-size:0.8rem; margin-bottom:10px;"><input type="checkbox" id="doubleOut" style="width:auto"> Double Out</div>
+    
+    <div id="playerNames"></div>
+
+    <div class="fav-manager">
+        <div style="display: flex; gap: 5px;">
+            <input type="text" id="newFavName" placeholder="Nowy ulubiony gracz..." style="margin:0; flex: 1;">
+            <button onclick="addFavorite()" style="background:var(--primary); color:white; border:none; border-radius:8px; padding:0 15px; font-weight:bold;">+</button>
+        </div>
+        <div id="favList" class="fav-list"></div>
+    </div>
+
+    <button onclick="startNewGame()" style="background:var(--primary); color:white; width:90%; padding:15px; border:3px solid black; border-radius:10px; font-weight:bold; margin-top:20px;">ROZPOCZNIJ GRĘ</button>
+</div>
+
+<div id="playerDropdown" class="dropdown-content" style="display:none; position:absolute; z-index:6000;">
+    <div id="dropdownList"></div>
+</div>
+
+<div id="historyView" class="overlay-screen">
+    <h3>📜 Historia Gier</h3>
+    <button class="btn-menu" style="background:var(--danger); margin-bottom: 10px;" onclick="clearLogsUI()">WYCZYŚĆ HISTORIĘ</button>
+    <div id="historyContent"></div>
+    <button class="btn-ctrl" style="background:var(--dark); width:100%; margin-top:20px;" onclick="closeOverlays()">ZAMKNIJ</button>
+</div>
+
+<div id="statsView" class="overlay-screen">
+    <h3>📊 Ranking Graczy</h3>
+    <button class="btn-menu" style="background:var(--danger); margin-bottom: 10px;" onclick="clearLogsUI()">WYCZYŚĆ STATYSTYKI</button>
+    <div id="statsContent"></div>
+    <button class="btn-ctrl" style="background:var(--dark); width:100%; margin-top:20px;" onclick="closeOverlays()">ZAMKNIJ</button>
+</div>
+
+<div id="game" style="display:none;">
+    <div class="scoreboard" id="scoreboard"></div>
+    <div class="turn-info">
+        <div id="currentPlayerName">---</div>
+        <div style="font-size: 1.3rem;"><strong id="turnTotal">0</strong> (<span id="throwCount">0/3</span>)</div>
+        <div id="checkoutHint" class="checkout-hint"></div>
+        <div id="throwHistory" style="font-size: 0.9rem; color:#bdc3c7; margin-top:3px; height:1.2rem;"></div>
+    </div>
+    <div class="buttons" id="dartButtons"></div>
+    <div class="controls">
+        <div id="endGameArea"></div>
+        <div class="row">
+            <button class="btn-ctrl" style="background:#e67e22" onclick="undoLastThrow()">Cofnij</button>
+            <button class="btn-ctrl" style="background:#7f8c8d" onclick="confirmExit()">Menu</button>
+        </div>
+    </div>
+</div>
+
+<div id="nextTurnPanel">
+    <button id="bigNextBtn" class="big-next-btn" onclick="finishTurn()">NASTĘPNY GRACZ ➔</button>
+</div>
+
+<div id="floatingMultipliers">
+    <button class="mult-pop" style="background:#3498db" onclick="handleMult(1)">x1</button>
+    <button class="mult-pop" style="background:#e67e22" onclick="handleMult(2)">x2</button>
+    <button class="mult-pop" style="background:#e74c3c" onclick="handleMult(3)">x3</button>
+</div>
+
+<div id="customConfirm">
+    <div class="confirm-box">
+        <div id="confirmMsg" class="confirm-msg">Czy na pewno?</div>
+        <div class="confirm-btns">
+            <button class="btn-yes" id="confirmYes">TAK</button>
+            <button class="btn-no" id="confirmNo">NIE</button>
+        </div>
+    </div>
+</div>
+
+<script>
+if ('serviceWorker' in navigator) {
+    window.addEventListener('load', () => {
+      navigator.serviceWorker.register('./sw.js').catch(err => console.log('Błąd SW:', err));
+    });
+}
+const STATE_KEY = 'dart_v23_state';
+const LOG_KEY = 'dart_v23_logs';
+const FAV_KEY = 'dart_v23_favs';
+
+let gameState = null;
+let turnThrows = [];
+let activeBase = null;
+let longPressTimer = null;
+let touchStart = { x: 0, y: 0 };
+let movedDist = 0;
+let legWinner = null;
+let safetyTimer = null;
+let modalAction = null; 
+let activeTargetInput = null;
+
+// --- ADVANCED CHECKOUT ENGINE ---
+const CHECKOUT_DO = {
+    170: ["T20 T20 DB"], 167: ["T20 T19 DB"], 164: ["T20 T18 DB"], 161: ["T20 T17 DB"], 160: ["T20 T20 D20"],
+    150: ["T20 T18 D18"], 140: ["T20 T16 D16"], 130: ["T20 T18 D8"], 121: ["T20 T15 D8", "T17 T18 D8"],
+    120: ["T20 20 D20"], 110: ["T20 10 D20"], 100: ["T20 D20", "D20 D20 D10"],
+    90: ["T18 D18", "T20 D15"], 80: ["T20 D10", "T16 D16"], 70: ["T10 D20", "T18 D8"], 60: ["20 D20"],
+    50: ["DB", "10 D20"], 40: ["D20"], 36: ["D18"], 32: ["D16"], 24: ["D12"], 20: ["D10"], 16: ["D8"], 8: ["D4"], 4: ["D2"], 2: ["D1"]
+};
+
+function getValidDartLabel(score) {
+    if (score <= 20 && score > 0) return score.toString();
+    if (score === 25) return "25";
+    if (score === 50) return "DB";
+    if (score % 3 === 0 && score <= 60) return "T" + (score/3);
+    if (score % 2 === 0 && score <= 40) return "D" + (score/2);
+    return null;
+}
+
+/**
+ * ZAKTUALIZOWANA FUNKCJA PODPOWIEDZI
+ * Podpowiedzi od 501 pkt + alternatywne cele.
+ */
+function getCheckoutSuggestion(score, dartsLeft, isDoubleOut) {
+    if (score < 1) return "";
+    
+    let primary = "";
+    let alt = "";
+
+    if (isDoubleOut) {
+        // Logika dla Double Out
+        if (score <= 170) {
+            let paths = CHECKOUT_DO[score];
+            if (!paths) {
+                if (score <= 40 && score % 2 === 0) paths = [`D${score/2}`];
+                else if (score === 50) paths = ["DB"];
+            }
+            if (paths && paths.length > 0) {
+                const valid = paths.filter(p => p.split(" ").length <= dartsLeft);
+                if (valid.length > 0) {
+                    primary = valid[0];
+                    alt = valid[1] || "";
+                }
+            }
+        }
+        
+        // Jeśli nie znaleziono checkoutu lub wynik jest wysoki
+        if (!primary) {
+            primary = "T20 (Setup)";
+            alt = "T19 (Setup)";
+        }
+    } else {
+        // Logika dla Straight Out
+        const oneDart = getValidDartLabel(score);
+        if (oneDart) {
+            primary = oneDart;
+        } else if (dartsLeft >= 2) {
+            const starters = [60, 57, 54, 20, 19, 18];
+            for (let s of starters) {
+                let remain = score - s;
+                let second = getValidDartLabel(remain);
+                if (second) {
+                    primary = `${getValidDartLabel(s)} ${second}`;
+                    break;
+                }
+            }
+        }
+        
+        if (!primary) {
+            if (score > 60) {
+                primary = "T20";
+                alt = "T19";
+            } else {
+                primary = score.toString();
+            }
+        }
+    }
+
+    let html = `Cel: ${primary}`;
+    if (alt) html += `<span class="hint-alt">Alt: ${alt}</span>`;
+    return html;
+}
+
+function $(id) { return document.getElementById(id); }
+
+// --- FUNKCJE OBSŁUGI GRACZY ---
+
+function initPlayerInputs() {
+    const n = parseInt($('numPlayers').value);
+    const container = $('playerNames'); 
+    container.innerHTML = '';
+    for (let i = 1; i <= n; i++) {
+        const row = document.createElement('div');
+        row.className = 'player-input-row';
+        const input = document.createElement('input');
+        input.placeholder = `Gracz ${i}`;
+        input.id = `pName${i}`;
+        input.value = localStorage.getItem(`dart_name_${i}`) || '';
+        const btn = document.createElement('button');
+        btn.className = 'btn-select-player';
+        btn.textContent = '👤';
+        btn.onclick = (e) => openDropdown(e, input.id);
+        row.appendChild(input);
+        row.appendChild(btn);
+        container.appendChild(row);
+    }
+}
+
+function addFavorite() {
+    const name = $('newFavName').value.trim();
+    if (!name) return;
+    let favs = JSON.parse(localStorage.getItem(FAV_KEY) || '[]');
+    if (!favs.includes(name)) {
+        favs.push(name);
+        localStorage.setItem(FAV_KEY, JSON.stringify(favs));
+        $('newFavName').value = '';
+        renderFavorites();
+    }
+}
+
+function removeFavorite(name) {
+    let favs = JSON.parse(localStorage.getItem(FAV_KEY) || '[]');
+    favs = favs.filter(f => f !== name);
+    localStorage.setItem(FAV_KEY, JSON.stringify(favs));
+    renderFavorites();
+}
+
+function renderFavorites() {
+    const favs = JSON.parse(localStorage.getItem(FAV_KEY) || '[]');
+    const container = $('favList');
+    container.innerHTML = favs.map(f => `
+        <div class="fav-tag">
+            ${f} <span class="fav-del" onclick="removeFavorite('${f}')" style="cursor:pointer;margin-left:5px;color:red;">×</span>
+        </div>
+    `).join('') || '<small style="color:#aaa">Brak ulubionych graczy</small>';
+}
+
+function openDropdown(e, inputId) {
+    activeTargetInput = inputId;
+    const favs = JSON.parse(localStorage.getItem(FAV_KEY) || '[]');
+    const list = $('dropdownList');
+    if (favs.length === 0) { alert("Najpierw dodaj ulubionych graczy poniżej!"); return; }
+    list.innerHTML = favs.map(f => `<div class="dropdown-item" onclick="selectFromDropdown('${f}')">${f}</div>`).join('');
+    const rect = e.target.getBoundingClientRect();
+    const dropdown = $('playerDropdown');
+    dropdown.style.top = (rect.bottom + window.scrollY + 5) + 'px';
+    dropdown.style.right = (window.innerWidth - rect.right) + 'px';
+    dropdown.style.display = 'block';
+}
+
+function selectFromDropdown(name) {
+    if (activeTargetInput) { $(activeTargetInput).value = name; }
+    closeDropdown();
+}
+
+function closeDropdown() { $('playerDropdown').style.display = 'none'; }
+
+// --- LOGIKA GRY ---
+
+function askCustom(msg, callback) {
+    $('confirmMsg').textContent = msg;
+    $('customConfirm').style.display = 'flex';
+    modalAction = callback;
+}
+$('confirmYes').onclick = () => { $('customConfirm').style.display = 'none'; if(modalAction) modalAction(); };
+$('confirmNo').onclick = () => { $('customConfirm').style.display = 'none'; modalAction = null; };
+
+function closeOverlays() { $('historyView').style.display = 'none'; $('statsView').style.display = 'none'; }
+
+function clearLogsUI() {
+    askCustom("Czy na pewno chcesz usunąć całą historię i statystyki?", () => {
+        localStorage.removeItem(LOG_KEY);
+        closeOverlays();
+    });
+}
+
+function startNewGame() {
+    const players = [];
+    const now = new Date();
+    for (let i = 1; i <= parseInt($('numPlayers').value); i++) {
+        const name = $(`pName${i}`).value.trim() || `Gracz ${i}`;
+        localStorage.setItem(`dart_name_${i}`, name);
+        players.push({ name, score: parseInt($('gameType').value), startScore: parseInt($('gameType').value), totalPoints:0, turns:0, isOut:false, legsWon: 0, dartsThrown: 0, rank: 0 });
+    }
+    gameState = { 
+        gameType: parseInt($('gameType').value), players, currentPlayer:0, 
+        doubleOut: $('doubleOut').checked, tourMode: $('tourMode').checked, 
+        legsToWin: parseInt($('legsToWin').value),
+        startTime: now.toLocaleDateString() + ' ' + now.toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'}),
+        finishedPlayers: 0
+    };
+    loadGameUI();
+}
+
+function saveFinalRecord() {
+    let logs = JSON.parse(localStorage.getItem(LOG_KEY) || '[]');
+    const record = {
+        date: gameState.startTime,
+        type: gameState.gameType + (gameState.tourMode ? ' (Turniej)' : ' (Mecz)'),
+        players: gameState.players.map(p => ({
+            name: p.name, rank: p.rank || (gameState.finishedPlayers + 1), darts: p.dartsThrown, legs: p.legsWon
+        })).sort((a,b) => a.rank - b.rank)
+    };
+    logs.unshift(record);
+    localStorage.setItem(LOG_KEY, JSON.stringify(logs.slice(0, 100)));
+}
+
+function showHistory() {
+    const logs = JSON.parse(localStorage.getItem(LOG_KEY) || '[]');
+    $('historyContent').innerHTML = logs.map((l, idx) => `
+        <div class="record-item" onclick="toggleDetails(${idx})">
+            <strong>📅 ${l.date}</strong> - ${l.type}
+            <div id="details-${idx}" class="record-details" style="display:none">
+                ${l.players.map(p => `<b>${p.rank}. ${p.name}</b> - rzuty: ${p.darts} ${l.type.includes('Turniej') ? `(Legi: ${p.legs})` : ''}`).join('<br>')}
+            </div>
+        </div>
+    `).join('') || 'Brak historii.';
+    $('historyView').style.display = 'block';
+}
+
+function toggleDetails(idx) {
+    const el = $(`details-${idx}`);
+    el.style.display = el.style.display === 'none' ? 'block' : 'none';
+}
+
+function showStats() {
+    const logs = JSON.parse(localStorage.getItem(LOG_KEY) || '[]');
+    const stats = {};
+    logs.forEach(l => {
+        l.players.forEach(p => {
+            if (!stats[p.name]) stats[p.name] = { games: 0, tour: 0 };
+            if (p.rank === 1) {
+                if (l.type.includes('Turniej')) stats[p.name].tour++;
+                else stats[p.name].games++;
+            }
+        });
+    });
+    const sorted = Object.entries(stats).sort((a,b) => (b[1].games + b[1].tour) - (a[1].games + a[1].tour));
+    $('statsContent').innerHTML = `<table class="stats-table"><tr><th>Gracz</th><th>Mecze</th><th>Turnieje</th></tr>${sorted.map(([name, data]) => `<tr><td><b>${name}</b></td><td>${data.games}</td><td>${data.tour}</td></tr>`).join('')}</table>` || 'Brak statystyk.';
+    $('statsView').style.display = 'block';
+}
+
+function addThrow(pts, isDouble = false) {
+    if (turnThrows.length >= 3 || legWinner) return;
+    const p = gameState.players[gameState.currentPlayer];
+    const newScore = p.score - pts;
+    let bust = (newScore < 0) || (newScore === 1 && gameState.doubleOut) || (newScore === 0 && gameState.doubleOut && !isDouble);
+    
+    p.dartsThrown++;
+    if (bust) {
+        p.score = p.startScore; turnThrows = [{pts:0, bust:true},{pts:0, bust:true},{pts:0, bust:true}]; 
+        triggerNextTurnUI();
+    } else {
+        turnThrows.push({ pts, isDouble });
+        p.score = newScore; p.totalPoints += pts;
+        if (newScore === 0) {
+            p.legsWon++;
+            if (gameState.tourMode && p.legsWon < gameState.legsToWin) {
+                legWinner = p.name; triggerNextTurnUI();
+            } else {
+                p.isOut = true; gameState.finishedPlayers++; p.rank = gameState.finishedPlayers;
+                triggerNextTurnUI();
+            }
+        }
+    }
+    refresh();
+    if (turnThrows.length === 3) triggerNextTurnUI();
+}
+
+function triggerNextTurnUI() {
+    $('nextTurnPanel').style.display = 'flex';
+    $('bigNextBtn').classList.remove('ready');
+    clearTimeout(safetyTimer);
+    safetyTimer = setTimeout(() => { $('bigNextBtn').classList.add('ready'); }, 600);
+}
+
+function finishTurn() {
+    if (!$('bigNextBtn').classList.contains('ready')) return;
+    $('nextTurnPanel').style.display = 'none';
+    if (legWinner) {
+        gameState.players.forEach(p => { p.score = gameState.gameType; p.startScore = gameState.gameType; });
+        legWinner = null; gameState.currentPlayer = 0;
+    } else {
+        const p = gameState.players[gameState.currentPlayer];
+        p.startScore = p.score; p.turns++;
+        let active = gameState.players.filter(x => !x.isOut);
+        if (active.length > 0) {
+            do { gameState.currentPlayer = (gameState.currentPlayer + 1) % gameState.players.length; } 
+            while (gameState.players[gameState.currentPlayer].isOut && active.length > 0);
+        } else { endGameAndSave(); }
+    }
+    turnThrows = []; refresh(); centerActivePlayer();
+}
+
+function endGameAndSave() {
+    saveFinalRecord();
+    localStorage.removeItem(STATE_KEY);
+    location.reload();
+}
+
+function undoLastThrow() {
+    if (turnThrows.length === 0) return;
+    $('nextTurnPanel').style.display = 'none';
+    const p = gameState.players[gameState.currentPlayer];
+    if (turnThrows.some(t => t.bust)) {
+        turnThrows = []; p.score = p.startScore; p.dartsThrown -= 3;
+    } else {
+        const last = turnThrows.pop();
+        p.score += last.pts; p.totalPoints -= last.pts; p.dartsThrown--;
+        if(p.score > 0) { if(p.isOut) gameState.finishedPlayers--; p.isOut = false; p.rank = 0; }
+        legWinner = null;
+    }
+    refresh();
+}
+
+function createBtn(val, container, cl = '', label = '') {
+    const btn = document.createElement('button');
+    btn.className = 'btn-dart ' + cl; btn.textContent = label || val;
+    btn.onpointerdown = (e) => {
+        touchStart = { x: e.clientX, y: e.clientY }; movedDist = 0;
+        if (val === 0 || val === 50 || val === 25) return;
+        activeBase = val;
+        longPressTimer = setTimeout(() => { if (movedDist < 10) showPop(e.clientX, e.clientY); }, 400);
+    };
+    btn.onpointerup = (e) => {
+        clearTimeout(longPressTimer);
+        if (movedDist > 10) return;
+        if (val === 0 || val === 50 || val === 25) addThrow(val, val === 50);
+        else if ($('floatingMultipliers').style.display !== 'flex') addThrow(val);
+    };
+    container.appendChild(btn);
+}
+
+function showPop(x, y) {
+    const pop = $('floatingMultipliers'); pop.style.display = 'flex';
+    pop.style.left = Math.min(Math.max(x, 110), window.innerWidth - 110) + 'px';
+    pop.style.top = (y < 120 ? y + 45 : y - 45) + 'px';
+    pop.style.transform = y < 120 ? 'translateX(-50%)' : 'translate(-50%, -100%)';
+}
+function hidePop() { $('floatingMultipliers').style.display = 'none'; activeBase = null; }
+function handleMult(m) { if (activeBase) addThrow(activeBase * m, m === 2); hidePop(); }
+
+function refresh() {
+    const sb = $('scoreboard'); sb.innerHTML = '';
+    const startSpacer = document.createElement('div'); startSpacer.className = 'spacer'; sb.appendChild(startSpacer);
+    gameState.players.forEach((p, i) => {
+        const div = document.createElement('div');
+        div.className = `player ${i === gameState.currentPlayer ? 'current' : ''} ${p.isOut ? 'finished' : ''}`;
+        div.innerHTML = `<div>${p.name}</div><div class="player-score">${p.isOut?'🏆':p.score}</div>${gameState.tourMode ? `<div class="legs-count">L: ${p.legsWon}</div>` : ''}<small>🎯 ${p.dartsThrown}</small>`;
+        sb.appendChild(div);
+    });
+    const endSpacer = document.createElement('div'); endSpacer.className = 'spacer'; sb.appendChild(endSpacer);
+    
+    const currP = gameState.players[gameState.currentPlayer];
+    $('currentPlayerName').textContent = legWinner ? `KONIEC LEGA: ${legWinner}` : currP.name;
+    $('turnTotal').textContent = turnThrows.reduce((a,b)=>a+b.pts, 0);
+    $('throwCount').textContent = `${turnThrows.length}/3`;
+    $('throwHistory').textContent = turnThrows.map(t => t.pts).join(' • ');
+
+    if (!legWinner && !currP.isOut) {
+        $('checkoutHint').innerHTML = getCheckoutSuggestion(currP.score, 3 - turnThrows.length, gameState.doubleOut);
+    } else {
+        $('checkoutHint').innerHTML = "";
+    }
+
+    const active = gameState.players.filter(x => !x.isOut);
+    const area = $('endGameArea'); area.innerHTML = '';
+    if (active.length === 1 && gameState.players.length > 1) {
+        const b = document.createElement('button');
+        b.className = 'btn-ctrl'; b.style.background = '#e74c3c'; b.style.width = '100%'; b.textContent = "ZAKOŃCZ GRĘ";
+        b.onclick = () => { askCustom("Zakończyć i zapisać wynik?", endGameAndSave); };
+        area.appendChild(b);
+    }
+    localStorage.setItem(STATE_KEY, JSON.stringify(gameState));
+}
+
+function centerActivePlayer() {
+    setTimeout(() => {
+        const activeEl = document.querySelector('.player.current');
+        if (activeEl) activeEl.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' });
+    }, 100);
+}
+
+function loadGameUI() {
+    $('setup').style.display = 'none'; $('game').style.display = 'block';
+    const container = $('dartButtons'); container.innerHTML = '';
+    for (let i = 1; i <= 20; i++) createBtn(i, container);
+    createBtn(25, container, 'btn-spec', '25');
+    createBtn(50, container, 'btn-bull', 'BULL');
+    createBtn(0, container, 'btn-zero', '0 (PUDŁO)');
+    refresh(); centerActivePlayer();
+}
+
+function confirmExit() { 
+    askCustom("Wyjść do menu?", () => { 
+        localStorage.removeItem(STATE_KEY); 
+        location.reload(); 
+    }); 
+}
+
+window.onload = () => { 
+    initPlayerInputs(); 
+    renderFavorites();
+    const s = localStorage.getItem(STATE_KEY); 
+    if(s){gameState=JSON.parse(s); loadGameUI();}
+};
+</script>
+</body>
+</html>

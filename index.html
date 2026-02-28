@@ -13,7 +13,6 @@
             --gray: #bdc3c7; 
             --accent: #2980b9; 
             --danger: #e74c3c;
-            /* Dynamiczna baza skalowania: na telefonach mniejsza, na tabletach rośnie */
             --scale-factor: clamp(1rem, 2vw, 2.5rem);
         }
 
@@ -24,7 +23,7 @@
             -webkit-tap-highlight-color: transparent; 
         }
 
-        html { font-size: var(--scale-factor); } /* Klucz do skalowania całej aplikacji */
+        html { font-size: var(--scale-factor); }
 
         body { 
             font-family: 'Segoe UI', sans-serif; 
@@ -36,9 +35,8 @@
             padding-bottom: 5rem; 
         }
         
-        /* Kontenery używają teraz 'rem' zamiast 'px', co pozwala im rosnąć wraz z font-size */
         #setup, .overlay-screen { 
-            max-width: 35rem; /* Elastyczna szerokość maksymalna */
+            max-width: 35rem; 
             width: 95%;
             margin: 1rem auto; 
             background: white; 
@@ -79,7 +77,6 @@
         .spacer { min-width: calc(50vw - 4.5rem); flex: 0 0 auto; }
         .turn-info { background: var(--dark); color: white; padding: 1rem; font-size: 1rem; }
         
-        /* Przyciski darta skalują się płynnie */
         .buttons { 
             display: grid; 
             grid-template-columns: repeat(7, 1fr); 
@@ -144,11 +141,7 @@
         .dropdown-content { position: absolute; background: white; width: 80%; max-width: 20rem; border-radius: 1rem; max-height: 50vh; overflow-y: auto; padding: 0.6rem; box-shadow: 0 0.6rem 1.5rem rgba(0,0,0,0.3); }
         .dropdown-item { padding: 0.8rem; border-bottom: 1px solid #eee; font-size: 1rem; }
 
-        /* Poprawka dla bardzo szerokich ekranów - centrowanie przycisków */
-        #game {
-            max-width: 60rem;
-            margin: 0 auto;
-        }
+        #game { max-width: 60rem; margin: 0 auto; }
     </style>
 </head>
 <body>
@@ -166,7 +159,7 @@
         <option value="5">5 Graczy</option><option value="6">6 Graczy</option>
     </select>
     <div style="font-size:0.9rem; margin:10px 0;">
-        Turniej: <input type="checkbox" id="tourMode" style="width:20px" onchange="$('legInput').style.display = this.checked ? 'block' : 'none'">
+        Turniej: <input type="checkbox" id="tourMode" style="width:20px" onchange="document.getElementById('legInput').style.display = this.checked ? 'block' : 'none'">
         <span id="legInput" style="display:none;"> do <input type="number" id="legsToWin" value="3" style="width:50px"> legów</span>
     </div>
     <div style="font-size:0.8rem; margin-bottom:10px;"><input type="checkbox" id="doubleOut" style="width:auto"> Double Out</div>
@@ -261,7 +254,6 @@ let safetyTimer = null;
 let modalAction = null; 
 let activeTargetInput = null;
 
-// --- ADVANCED CHECKOUT ENGINE ---
 const CHECKOUT_DO = {
     170: ["T20 T20 DB"], 167: ["T20 T19 DB"], 164: ["T20 T18 DB"], 161: ["T20 T17 DB"], 160: ["T20 T20 D20"],
     150: ["T20 T18 D18"], 140: ["T20 T16 D16"], 130: ["T20 T18 D8"], 121: ["T20 T15 D8", "T17 T18 D8"],
@@ -281,71 +273,51 @@ function getValidDartLabel(score) {
 
 /**
  * ZAKTUALIZOWANA FUNKCJA PODPOWIEDZI
- * Podpowiedzi od 501 pkt + alternatywne cele.
+ * Teraz sugeruje T20 dla wysokich wyników zamiast zwracać pustkę.
  */
 function getCheckoutSuggestion(score, dartsLeft, isDoubleOut) {
     if (score < 1) return "";
     
-    let primary = "";
-    let alt = "";
-
     if (isDoubleOut) {
-        // Logika dla Double Out
+        // Jeśli jesteśmy w zasięgu tabeli checkoutu
         if (score <= 170) {
             let paths = CHECKOUT_DO[score];
             if (!paths) {
                 if (score <= 40 && score % 2 === 0) paths = [`D${score/2}`];
                 else if (score === 50) paths = ["DB"];
             }
-            if (paths && paths.length > 0) {
+            
+            if (paths) {
                 const valid = paths.filter(p => p.split(" ").length <= dartsLeft);
                 if (valid.length > 0) {
-                    primary = valid[0];
-                    alt = valid[1] || "";
+                    let html = `Cel: ${valid[0]}`;
+                    if (valid[1]) html += `<span class="hint-alt">Alt: ${valid[1]}</span>`;
+                    return html;
                 }
             }
         }
-        
-        // Jeśli nie znaleziono checkoutu lub wynik jest wysoki
-        if (!primary) {
-            primary = "T20 (Setup)";
-            alt = "T19 (Setup)";
-        }
+        // Jeśli wynik jest za wysoki na checkout, rzucaj w T20 (Setup)
+        return "Cel: T20 (Setup)";
     } else {
-        // Logika dla Straight Out
+        // Logika dla prostego wyjścia (Straight Out)
         const oneDart = getValidDartLabel(score);
-        if (oneDart) {
-            primary = oneDart;
-        } else if (dartsLeft >= 2) {
-            const starters = [60, 57, 54, 20, 19, 18];
+        if (oneDart) return `Cel: ${oneDart}`;
+        
+        if (dartsLeft >= 2) {
+            const starters = [20, 19, 18, 17, 16, 15, 60, 57, 54, 50, 25];
             for (let s of starters) {
                 let remain = score - s;
                 let second = getValidDartLabel(remain);
-                if (second) {
-                    primary = `${getValidDartLabel(s)} ${second}`;
-                    break;
-                }
+                if (second) return `Cel: ${getValidDartLabel(s)} ${second}`;
             }
         }
         
-        if (!primary) {
-            if (score > 60) {
-                primary = "T20";
-                alt = "T19";
-            } else {
-                primary = score.toString();
-            }
-        }
+        // Domyślnie sugeruj T20 dla wysokich wyników
+        return score > 60 ? "Cel: T20" : `Cel: ${score}`;
     }
-
-    let html = `Cel: ${primary}`;
-    if (alt) html += `<span class="hint-alt">Alt: ${alt}</span>`;
-    return html;
 }
 
 function $(id) { return document.getElementById(id); }
-
-// --- FUNKCJE OBSŁUGI GRACZY ---
 
 function initPlayerInputs() {
     const n = parseInt($('numPlayers').value);
@@ -416,8 +388,6 @@ function selectFromDropdown(name) {
 }
 
 function closeDropdown() { $('playerDropdown').style.display = 'none'; }
-
-// --- LOGIKA GRY ---
 
 function askCustom(msg, callback) {
     $('confirmMsg').textContent = msg;

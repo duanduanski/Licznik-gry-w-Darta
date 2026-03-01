@@ -61,10 +61,10 @@
         .menu-btns { display: flex; gap: 0.6rem; margin-bottom: 1rem; }
         .btn-menu { flex: 1; padding: 0.8rem; border: px solid black; border-radius: 0.6rem; color: white; font-weight: bold; cursor: pointer; font-size: 0.8rem; }
 
-        .record-item { background: #f9f9f9; border: 3px solid #ddd; padding: 0.8rem; margin-bottom: 0.5rem; border-radius: 0.6rem; text-align: left; cursor: pointer; font-size: 0.9rem;}
-        .record-details { background: #eee; padding: 0.6rem; border-radius: 0.5rem; margin-top: 0.3rem; font-size: 0.8rem; line-height: 1.4; }
+        .record-item { background: #f9f9f9; border: 3px solid #ddd; padding: 0.8rem; margin-bottom: 0.7rem; border-radius: 0.6rem; text-align: left; cursor: pointer; font-size: 0.9rem;}
+        .record-details { background: #eee; padding: 0.6rem; border-radius: 0.5rem; margin-top: 0.3rem; font-size: 1rem; line-height: 1.4; }
         
-        .stats-table { width: 100%; border-collapse: collapse; margin-top: 0.6rem; font-size: 0.9rem; }
+        .stats-table { width: 100%; border-collapse: collapse; margin-top: 0.6rem; font-size: 1rem; }
         .stats-table th, .stats-table td { padding: 0.6rem; border-bottom: 1px solid #ddd; text-align: left; }
 
         .scoreboard { display: flex; overflow-x: auto; padding: 1rem 0; gap: 0.8rem; scroll-behavior: smooth; }
@@ -72,10 +72,10 @@
         .player.current { border-color: var(--primary); transform: scale(1.05); }
         .player.finished { opacity: 0.5; background: #dcdde1; }
         .player-score { font-size: 2rem; font-weight: 900; color: var(--dark); }
-        .legs-count { font-size: 0.8rem; color: #e67e22; font-weight: bold; }
+        .legs-count { font-size: 1.5rem; color: #e67e22; font-weight: bold; }
 
         .spacer { min-width: calc(50vw - 4.5rem); flex: 0 0 auto; }
-        .turn-info { background: var(--dark); color: white; padding: 1rem; font-size: 1rem; }
+        .turn-info { background: var(--dark); color: white; padding: 1rem; font-size: 1.5rem; }
         
         .buttons { 
             display: grid; 
@@ -86,13 +86,13 @@
             margin: 0.6rem auto; 
             padding: 0 0.6rem; 
         }
-        .btn-dart { padding: 1rem 0; border: 3px solid black; border-radius: 0.5rem; background: white; font-weight: bold; cursor: pointer; font-size: 1.1rem; }
+        .btn-dart { padding: 1rem 0; border: 3px solid black; border-radius: 0.5rem; background: white; font-weight: bold; cursor: pointer; font-size: 1.4rem; }
         .btn-spec { background: #16a085; color: white; border: 3px solid black;}
         .btn-bull { background: #27ae60; color: white; grid-column: span 2;}
         .btn-zero { background: #95a5a6; color: white; grid-column: span 2;}
         
-        .checkout-hint { color: #2ecc71; font-weight: bold; font-size: 1rem; min-height: 3rem; margin-top: 0.3rem; display: flex; flex-direction: column; justify-content: center; }
-        .hint-alt { color: #f1c40f; font-size: 0.75rem; font-weight: normal; }
+        .checkout-hint { color: #2ecc71; font-weight: bold; font-size: 1.3rem; min-height: 3rem; margin-top: 0.3rem; display: flex; flex-direction: column; justify-content: center; }
+        .hint-alt { color: #f1c40f; font-size: 1rem; font-weight: normal; }
 
         #nextTurnPanel {
             position: fixed; bottom: 0; left: 0; width: 100%; height: 6rem;
@@ -201,7 +201,7 @@
         <div id="currentPlayerName">---</div>
         <div style="font-size: 1.3rem;"><strong id="turnTotal">0</strong> (<span id="throwCount">0/3</span>)</div>
         <div id="checkoutHint" class="checkout-hint"></div>
-        <div id="throwHistory" style="font-size: 0.9rem; color:#bdc3c7; margin-top:3px; height:1.2rem;"></div>
+        <div id="throwHistory" style="font-size: 1.5rem; color:#bdc3c7; margin-top:0.5px; height:1.2rem;"></div>
     </div>
     <div class="buttons" id="dartButtons"></div>
     <div class="controls">
@@ -332,7 +332,7 @@ function initPlayerInputs() {
         input.value = localStorage.getItem(`dart_name_${i}`) || '';
         const btn = document.createElement('button');
         btn.className = 'btn-select-player';
-        btn.textContent = '👤';
+        btn.textContent = '🙋';
         btn.onclick = (e) => openDropdown(e, input.id);
         row.appendChild(input);
         row.appendChild(btn);
